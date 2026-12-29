@@ -1,6 +1,6 @@
-import { Client, Account, TablesDB, Query } from "node-appwrite";
+const { Client, Account, TablesDB, Query } = require("node-appwrite");
 
-export default async ({ req, res, log, error }) => {
+module.exports = async ({ req, res, log, error }) => {
   try {
     const jwt = req.headers["x-appwrite-user-jwt"] || req.headers["X-Appwrite-User-JWT"];
     if (!jwt) return res.json({ ok:false, message:"Sign in required." }, 401);
