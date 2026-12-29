@@ -15,7 +15,7 @@ A farmer-first agroforestry and climate platform concept. This repository contai
 - `assets/css/site.css`, `assets/js/site.js` — shared design system and interactions
 
 ## Current technical status
-The forms are front-end demonstrations only. They do not send or persist submissions. The cookie notice stores a preference in browser local storage. No real farmer information should be entered yet.
+Appwrite backend resources and the first farmer-registration integration have been created. The farmer form now creates / signs in to an Appwrite account and writes farmer profile, parcel, tree-group and consent rows. The integration is an initial preview and has not yet passed a full browser end-to-end test. Do not enter Aadhaar, bank details, identity documents or other sensitive information.
 
 ## Planned production architecture
 - Appwrite Free tier for initial backend testing, subject to current quotas and suitability
@@ -39,4 +39,4 @@ Registration and tree counts do not guarantee carbon-credit eligibility or issua
 The included policies are draft templates and must be reviewed and completed by qualified legal counsel before production launch. Replace all placeholders with the actual operating entity, address, grievance contact, retention schedule, governing law and actual processing practices.
 
 ## Run locally
-Open `index.html` in a browser. For hosting, deploy as a static site. Connect forms to Appwrite only after authentication, permissions, privacy notice and server-side validation are implemented.
+Open `index.html` in a local static server or deploy the repository as a static site. Appwrite public project configuration is in `assets/js/appwrite-config.js`; no API key is stored in the browser. The current registration path uses Appwrite Auth and TablesDB directly with row-level permissions. It remains a preview until server-side validation and a full end-to-end security review are complete.
