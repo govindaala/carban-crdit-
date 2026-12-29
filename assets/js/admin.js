@@ -1,4 +1,5 @@
-import { APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID } from "./appwrite-config.js";
+const APPWRITE_ENDPOINT = "https://cloud.appwrite.io/v1";
+const APPWRITE_PROJECT_ID = "6b2fe26f003dbdd35e3a";
 
 const FUNCTION_ID = "vanamora-admin-api";
 const $ = (id) => document.getElementById(id);
@@ -43,19 +44,31 @@ async function loadDashboard() {
   } catch(error) { console.error(error); status($("dashboardStatus"),error.message||"Dashboard could not load.",true); }
   finally { $("refreshBtn").disabled=false; }
 }
+status($("loginStatus"),"Admin login script loaded. Enter credentials to continue.");
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();const email=$("adminEmail").value.trim().toLowerCase();const passwordInput=$("adminPassword");const password=String(passwordInput.value ?? "");const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
   try {
     if(!email) throw new Error("Please enter the administrator email address.");
     if(!password) throw new Error("Password box is empty. Type the new Appwrite user password here, then tap Secure sign in.");
+    status($("loginStatus"),"Password field received. Sending sign-in request to Appwrite…");
+    const response = await fetch(`${APPWRITE_ENDPOINT}/account/sessions/email`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Appwrite-Project": APPWRITE_PROJECT_ID
+      },
+      body: JSON.stringify({ email, password })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = result.message || `Appwrite sign-in failed (HTTP ${response.status}).`;
+      throw new Error(detail);
+    }
     await setup();
-    status($("loginStatus"),"Password field received. Contacting Appwrite sign-in…");
-    try{await account.deleteSession("current");}catch{}
-    const credentials={email:email,password:password};
-    await account.createEmailPasswordSession(credentials);
     const user=await account.get();
     if(user.email.toLowerCase()!=="gvndaala@gmail.com"){await account.deleteSession("current");throw new Error("This account is not approved for VANAMORA administration.");}
-    loginPanel.classList.add("admin-hide");dashboard.classList.remove("admin-hide");$("logoutBtn").classList.remove("admin-hide");await loadDashboard();
+    $("loginPanel").classList.add("admin-hide");$("dashboard").classList.remove("admin-hide");$("logoutBtn").classList.remove("admin-hide");await loadDashboard();
   }catch(error){console.error("VANAMORA admin sign-in error:",{message:error?.message,code:error?.code,type:error?.type});status($("loginStatus"),error.message||"Sign in failed.",true);}
   finally{btn.disabled=false;$("adminPassword").value="";}
 });
