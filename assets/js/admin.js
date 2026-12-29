@@ -46,6 +46,8 @@ async function loadDashboard() {
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();const email=$("adminEmail").value.trim().toLowerCase(),password=$("adminPassword").value;const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
   try {
+    if(!email) throw new Error("Please enter the administrator email address.");
+    if(!password) throw new Error("Password box is empty. Type the new Appwrite user password here, then tap Secure sign in.");
     await setup();try{await account.deleteSession("current");}catch{}
     await account.createEmailPasswordSession({email,password});const user=await account.get();
     if(user.email.toLowerCase()!=="gvndaala@gmail.com"){await account.deleteSession("current");throw new Error("This account is not approved for VANAMORA administration.");}
