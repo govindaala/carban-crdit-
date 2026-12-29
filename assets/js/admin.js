@@ -44,15 +44,19 @@ async function loadDashboard() {
   finally { $("refreshBtn").disabled=false; }
 }
 $("loginForm").addEventListener("submit",async e=>{
-  e.preventDefault();const email=$("adminEmail").value.trim().toLowerCase(),password=$("adminPassword").value;const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+  e.preventDefault();const email=$("adminEmail").value.trim().toLowerCase();const passwordInput=$("adminPassword");const password=String(passwordInput.value ?? "");const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
   try {
     if(!email) throw new Error("Please enter the administrator email address.");
     if(!password) throw new Error("Password box is empty. Type the new Appwrite user password here, then tap Secure sign in.");
-    await setup();try{await account.deleteSession("current");}catch{}
-    await account.createEmailPasswordSession({email,password});const user=await account.get();
+    await setup();
+    status($("loginStatus"),"Password field received. Contacting Appwrite sign-in…");
+    try{await account.deleteSession("current");}catch{}
+    const credentials={email:email,password:password};
+    await account.createEmailPasswordSession(credentials);
+    const user=await account.get();
     if(user.email.toLowerCase()!=="gvndaala@gmail.com"){await account.deleteSession("current");throw new Error("This account is not approved for VANAMORA administration.");}
     loginPanel.classList.add("admin-hide");dashboard.classList.remove("admin-hide");$("logoutBtn").classList.remove("admin-hide");await loadDashboard();
-  }catch(error){status($("loginStatus"),error.message||"Sign in failed.",true);}
+  }catch(error){console.error("VANAMORA admin sign-in error:",{message:error?.message,code:error?.code,type:error?.type});status($("loginStatus"),error.message||"Sign in failed.",true);}
   finally{btn.disabled=false;$("adminPassword").value="";}
 });
 $("logoutBtn").addEventListener("click",async()=>{try{await account.deleteSession("current");}catch{}location.reload();});
