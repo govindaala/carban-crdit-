@@ -1,4 +1,4 @@
-import { Client, Account, TablesDB, ID } from "https://cdn.jsdelivr.net/npm/appwrite@latest/+esm";
+import { Client, Account, TablesDB, ID } from "https://sdk.appwrite.io/web/30.1.0/index.js";
 import {
   APPWRITE_ENDPOINT,
   APPWRITE_PROJECT_ID,
