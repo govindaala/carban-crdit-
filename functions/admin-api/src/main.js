@@ -13,7 +13,7 @@ module.exports = async ({ req, res, log, error }) => {
   const makeSummary=()=>{
    const map={};for(const t of trees){const k=String(t.species||"Other");map[k]=(map[k]||0)+Number(t.treeCount||0);}
    const states=new Set(farmers.map(x=>x.state).filter(Boolean)),districts=new Set(farmers.map(x=>x.district).filter(Boolean));
-   return {totalFarmers:farmers.length,approvedFarmers:farmers.filter(x=>x.reviewStatus==="approved").length,totalTrees:trees.reduce((s,x)=>s+Number(x.treeCount||0),0),varieties:Object.keys(map).length,totalLandHectares:parcels.reduce((s,x)=>s+Number(x.areaHectares||0),0),totalParcels:parcels.length,states:states.size,districts:districts.size,speciesJson:JSON.stringify(Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([name,count])=>({name,count}))),updatedAt:new Date().toISOString()};
+   return {totalFarmers:farmers.length,approvedFarmers:farmers.filter(x=>x.reviewStatus==="approved").length,totalTrees:trees.reduce((s,x)=>s+Number(x.treeCount||0),0),varieties:Object.keys(map).length,totalLandHectares:parcels.reduce((s,x)=>s+Number(x.areaHectares||0),0),treeAreaHectares:trees.some(x=>x.treeAreaHectares!==null&&x.treeAreaHectares!==undefined)?trees.reduce((s,x)=>s+Number(x.treeAreaHectares||0),0):null,totalParcels:parcels.length,states:states.size,districts:districts.size,speciesJson:JSON.stringify(Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([name,count])=>({name,count}))),updatedAt:new Date().toISOString()};
   };
   const summary=makeSummary();
   const existing=await tables.listRows({databaseId,tableId:"public_impact",queries:[Query.limit(1)]});
