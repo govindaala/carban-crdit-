@@ -82,7 +82,7 @@ if (form) {
     try {
       const get = (name) => form.elements.namedItem(name)?.value?.trim() || "";
       const email = get("email").toLowerCase();
-      const password = get("password");
+      const password = String(form.elements.namedItem("password")?.value ?? "");
       const fullName = get("fullName");
       const phone = get("phone");
       const district = get("district");
@@ -188,7 +188,7 @@ if (form) {
 
       const consentRow = await createRow(APPWRITE_TABLES.consents, {
         ownerUserId: userId,
-        consentVersion: "2026-12-29",
+        consentVersion: "2026-12-30",
         dataCollection: true,
         projectContact: Boolean(checkboxes[1]?.checked),
         buyerAggregation: Boolean(checkboxes[2]?.checked),
