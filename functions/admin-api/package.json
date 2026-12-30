@@ -6,6 +6,6 @@
     "start": "node src/main.js"
   },
   "dependencies": {
-    "node-appwrite": "^17.0.0"
+    "node-appwrite": "^33.1.0"
   }
 }
