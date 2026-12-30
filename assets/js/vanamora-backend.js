@@ -1,3 +1,4 @@
+import { Client, Account, TablesDB, ID } from "https://cdn.jsdelivr.net/npm/appwrite@latest/+esm";
 import {
   APPWRITE_ENDPOINT,
   APPWRITE_PROJECT_ID,
@@ -8,6 +9,13 @@ import {
 const form = document.querySelector("#vanamora-farmer-form");
 const statusBox = document.querySelector("#backend-status");
 
+const client = new Client()
+  .setEndpoint(APPWRITE_ENDPOINT)
+  .setProject(APPWRITE_PROJECT_ID);
+
+const account = new Account(client);
+const tablesDB = new TablesDB(client);
+
 function showStatus(message, isError = false) {
   if (!statusBox) return;
   statusBox.textContent = message;
@@ -16,52 +24,28 @@ function showStatus(message, isError = false) {
   statusBox.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-async function appwrite(path, options = {}) {
-  const response = await fetch(`${APPWRITE_ENDPOINT}${path}`, {
-    method: options.method || "GET",
-    credentials: "include",
-    headers: {
-      "X-Appwrite-Project": APPWRITE_PROJECT_ID,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(payload.message || "Appwrite request failed.");
-    error.status = response.status;
-    error.type = payload.type;
-    throw error;
-  }
-  return payload;
-}
-
 function rowPermissions(userId) {
   const role = `user:${userId}`;
   return [`read("${role}")`, `update("${role}")`, `delete("${role}")`];
 }
 
 async function createRow(tableId, data, userId) {
-  return appwrite(
-    `/tablesdb/${APPWRITE_DATABASE_ID}/tables/${tableId}/rows`,
-    {
-      method: "POST",
-      body: {
-        rowId: "unique()",
-        data,
-        permissions: rowPermissions(userId)
-      }
-    }
-  );
+  return tablesDB.createRow({
+    databaseId: APPWRITE_DATABASE_ID,
+    tableId,
+    rowId: ID.unique(),
+    data,
+    permissions: rowPermissions(userId)
+  });
 }
 
 async function deleteCreatedRow(tableId, rowId) {
   if (!rowId) return;
-  await appwrite(
-    `/tablesdb/${APPWRITE_DATABASE_ID}/tables/${tableId}/rows/${encodeURIComponent(rowId)}`,
-    { method: "DELETE" }
-  );
+  await tablesDB.deleteRow({
+    databaseId: APPWRITE_DATABASE_ID,
+    tableId,
+    rowId
+  });
 }
 
 function midpoint(value, map) {
@@ -90,23 +74,24 @@ if (form) {
       const village = get("village");
       const state = get("state");
 
-      // Create an account; if it already exists, sign in with the supplied credentials.
+      // Appwrite's official Web SDK handles cross-site session fallback.
       try {
-        await appwrite("/account", {
-          method: "POST",
-          body: { userId: "unique()", email, password, name: fullName }
+        await account.create({
+          userId: ID.unique(),
+          email,
+          password,
+          name: fullName
         });
       } catch (error) {
-        if (error.status !== 409) throw error;
+        if (error.code !== 409) throw error;
       }
 
       authStage = "email-session";
-      await appwrite("/account/sessions/email", {
-        method: "POST",
-        body: { email, password }
-      });
+      await account.createEmailPasswordSession({ email, password });
+
       authStage = "session-check";
-      const user = await appwrite("/account");
+      const user = await account.get();
+
       authStage = "farmer-profile-save";
       const userId = user.$id;
       const panels = [...form.querySelectorAll(".form-panel")];
@@ -204,8 +189,6 @@ if (form) {
       showStatus("Registration saved successfully. Your profile is pending review. You can now use the same email and password to sign in again. This registration does not guarantee project selection or carbon credits.");
     } catch (error) {
       console.error("Vanamora registration error:", error);
-      // Roll back rows created during this attempt so a temporary failure
-      // does not leave a half-finished registration that blocks retry.
       const rollbackFailures = [];
       for (const row of createdRows.reverse()) {
         try {
@@ -214,22 +197,22 @@ if (form) {
           rollbackFailures.push(rollbackError.message || "cleanup failed");
         }
       }
+
       let message = error.message || "Please try again.";
-      if (error.status === 409) {
-        message = "This email already has a VANAMORA farmer registration. Please contact VANAMORA support instead of submitting a second registration.";
+      if (error.code === 409) {
+        message = "An account or registration with this email already exists. If this is your account, check your password and contact VANAMORA support for registration assistance.";
       }
-      if (rollbackFailures.length) {
-        message += " Some temporary records could not be rolled back; please contact VANAMORA support before trying again.";
-      }
-      if (error.status === 401) {
-        if (authStage === "account-create") message = "Appwrite rejected account creation (401). Check project sign-up settings.";
-        else if (authStage === "email-session") message = "Email/password sign-in was rejected (401). Check whether this email already has an account and verify the password.";
-        else if (authStage === "session-check") message = "Sign-in returned, but the browser could not confirm the session. This may be a cross-site cookie issue.";
+      if (error.code === 401) {
+        if (authStage === "account-create") message = "Appwrite rejected account creation. Check the project's sign-up settings.";
+        else if (authStage === "email-session") message = "Email/password sign-in was rejected. Verify the email and password, or use a different password if Appwrite reports a password security restriction.";
+        else if (authStage === "session-check") message = "The sign-in completed but the session could not be confirmed.";
         else message = "The account session expired while saving the farmer profile.";
       }
-      if (error.status === 403) message = "Appwrite rejected access while saving or creating the account. Check project authentication and table permissions."
-      if (error.status === 409) message = "An account or registration with this email already exists. If this is your account, check your password and contact the Vanamora team for registration support.";
-      const diagnostic = error.status ? " [" + authStage + "; HTTP " + error.status + (error.type ? "; " + error.type : "") + "]" : " [" + authStage + "]";
+      if (error.code === 403) message = "Appwrite denied access while saving the registration. The database/table permissions need checking.";
+      if (rollbackFailures.length) {
+        message += " Some temporary records could not be cleaned up; please contact VANAMORA support before retrying.";
+      }
+      const diagnostic = error.code ? ` [${authStage}; HTTP ${error.code}${error.type ? `; ${error.type}` : ""}]` : ` [${authStage}]`;
       showStatus(`Registration was not completed: ${message}${diagnostic}`, true);
     } finally {
       submit.disabled = false;
