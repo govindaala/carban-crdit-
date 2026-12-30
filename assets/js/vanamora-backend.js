@@ -166,7 +166,7 @@ if (form) {
 
       for (const entry of treeGroups) {
         const fields = entry.querySelectorAll("select, input");
-        const species = fields[0].value;
+        const species = fields[0].value === "Other" ? (fields[6]?.value?.trim() || "Other") : fields[0].value;
         const treeCount = Number(fields[1].value);
         const age = midpoint(fields[2].value, ageMap);
         const height = midpoint(fields[3].value, heightMap);
@@ -175,6 +175,8 @@ if (form) {
           parcelId: parcel.$id,
           species,
           treeCount,
+          treeOrigin: fields[4]?.value || "planted",
+          treeCategory: fields[5]?.value || "fruit-commercial",
           createdAt: now
         };
         if (age !== undefined) data.averageAgeYears = age;
