@@ -79,6 +79,7 @@ if (form) {
     submit.textContent = "Submitting securely…";
 
     const createdRows = [];
+    let authStage = "account-create";
     try {
       const get = (name) => form.elements.namedItem(name)?.value?.trim() || "";
       const email = get("email").toLowerCase();
@@ -99,11 +100,14 @@ if (form) {
         if (error.status !== 409) throw error;
       }
 
+      authStage = "email-session";
       await appwrite("/account/sessions/email", {
         method: "POST",
         body: { email, password }
       });
+      authStage = "session-check";
       const user = await appwrite("/account");
+      authStage = "farmer-profile-save";
       const userId = user.$id;
       const panels = [...form.querySelectorAll(".form-panel")];
       const landFields = panels[1].querySelectorAll("input, select");
@@ -217,10 +221,16 @@ if (form) {
       if (rollbackFailures.length) {
         message += " Some temporary records could not be rolled back; please contact VANAMORA support before trying again.";
       }
-      if (error.status === 401) message = "Login could not be completed. Check your email and password.";
-      if (error.status === 403) message = "Appwrite rejected access. Please check the project's web platform and table permissions.";
+      if (error.status === 401) {
+        if (authStage === "account-create") message = "Appwrite rejected account creation (401). Check project sign-up settings.";
+        else if (authStage === "email-session") message = "Email/password sign-in was rejected (401). Check whether this email already has an account and verify the password.";
+        else if (authStage === "session-check") message = "Sign-in returned, but the browser could not confirm the session. This may be a cross-site cookie issue.";
+        else message = "The account session expired while saving the farmer profile.";
+      }
+      if (error.status === 403) message = "Appwrite rejected access while saving or creating the account. Check project authentication and table permissions."
       if (error.status === 409) message = "An account or registration with this email already exists. If this is your account, check your password and contact the Vanamora team for registration support.";
-      showStatus(`Registration was not completed: ${message}`, true);
+      const diagnostic = error.status ? " [" + authStage + "; HTTP " + error.status + (error.type ? "; " + error.type : "") + "]" : " [" + authStage + "]";
+      showStatus(`Registration was not completed: ${message}${diagnostic}`, true);
     } finally {
       submit.disabled = false;
       submit.textContent = originalText;
