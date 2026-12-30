@@ -2,11 +2,11 @@ const { Client, Account, TablesDB, Query } = require("node-appwrite");
 module.exports = async ({ req, res, log, error }) => {
  try {
   const parsed=(()=>{try{return JSON.parse(req.body||"{}")}catch{return {}}})();
-  const body=req.bodyJson&&Object.keys(req.bodyJson).length?req.bodyJson:parsed;
+  const body=req.bodyJson&&Object.keys(req.bodyJson).length?req.bodyJson:parsed;const action=body.action||req.query?.action;const requestId=body.requestId||req.query?.requestId;
   const serverClient=new Client().setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT).setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID).setKey(process.env.APPWRITE_FUNCTION_API_KEY);
   const tables=new TablesDB(serverClient),databaseId="vanamora";
   const read=async tableId=>{const result=await tables.listRows({databaseId,tableId,queries:[Query.limit(500),Query.orderDesc("$createdAt")]});return result.rows||[];};
-  if(body.action==="public-summary"){
+  if(action==="public-summary"){
    const [farmers,parcels,trees]=await Promise.all([read("farmer_profiles"),read("land_parcels"),read("tree_groups")]);
    const map={};for(const t of trees){const k=String(t.species||"Other");map[k]=(map[k]||0)+Number(t.treeCount||0);}
    const states=new Set(farmers.map(x=>x.state).filter(Boolean)),districts=new Set(farmers.map(x=>x.district).filter(Boolean));
@@ -17,8 +17,8 @@ module.exports = async ({ req, res, log, error }) => {
   const userClient=new Client().setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT).setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID).setJWT(jwt);
   const user=await new Account(userClient).get();
   if((user.email||"").toLowerCase()!==(process.env.VANAMORA_ADMIN_EMAIL||"").toLowerCase())return res.json({ok:false,message:"Administrator access denied."},403);
-  if(body.action==="match-company-request"){
-   const request=await tables.getRow({databaseId,tableId:"company_requests",rowId:body.requestId});
+  if(action==="match-company-request"){
+   const request=await tables.getRow({databaseId,tableId:"company_requests",rowId:requestId});
    const [farmers,parcels,trees]=await Promise.all([read("farmer_profiles"),read("land_parcels"),read("tree_groups")]);
    const parcelById=new Map(parcels.map(p=>[p.$id,p])),treeByOwner={};
    for(const t of trees){const p=parcelById.get(t.parcelId);if(!p)continue;(treeByOwner[t.ownerUserId]||=[]).push({species:t.species,count:Number(t.treeCount||0)});}
