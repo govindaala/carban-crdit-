@@ -45,3 +45,4 @@ module.exports = async ({ req, res, log, error }) => {
     return res.json({ok:false,message:"Admin records could not be loaded. Check the Appwrite function logs."},500);
   }
 };
+// VANAMORA demo: public responses expose aggregate totals only; matching stays admin-authorized.
