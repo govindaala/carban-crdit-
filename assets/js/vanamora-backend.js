@@ -56,6 +56,14 @@ async function createRow(tableId, data, userId) {
   );
 }
 
+async function deleteCreatedRow(tableId, rowId) {
+  if (!rowId) return;
+  await appwrite(
+    `/tablesdb/${APPWRITE_DATABASE_ID}/tables/${tableId}/rows/${encodeURIComponent(rowId)}`,
+    { method: "DELETE" }
+  );
+}
+
 function midpoint(value, map) {
   return Object.prototype.hasOwnProperty.call(map, value) ? map[value] : undefined;
 }
@@ -70,6 +78,7 @@ if (form) {
     submit.disabled = true;
     submit.textContent = "Submitting securely…";
 
+    const createdRows = [];
     try {
       const get = (name) => form.elements.namedItem(name)?.value?.trim() || "";
       const email = get("email").toLowerCase();
@@ -106,7 +115,7 @@ if (form) {
       const checkboxes = panels[4].querySelectorAll('input[type="checkbox"]');
       const now = new Date().toISOString();
 
-      await createRow(APPWRITE_TABLES.farmers, {
+      const farmerRow = await createRow(APPWRITE_TABLES.farmers, {
         userId,
         fullName,
         phone,
@@ -117,6 +126,7 @@ if (form) {
         reviewStatus: "pending",
         createdAt: now
       }, userId);
+      createdRows.push({ tableId: APPWRITE_TABLES.farmers, rowId: farmerRow.$id });
 
       const parcel = await createRow(APPWRITE_TABLES.parcels, {
         ownerUserId: userId,
@@ -140,6 +150,7 @@ if (form) {
         verificationStatus: "pending",
         createdAt: now
       }, userId);
+      createdRows.push({ tableId: APPWRITE_TABLES.parcels, rowId: parcel.$id });
 
       const ageMap = {
         "0–3 years": 1.5,
@@ -171,10 +182,11 @@ if (form) {
         };
         if (age !== undefined) data.averageAgeYears = age;
         if (height !== undefined) data.averageHeightMetres = height;
-        await createRow(APPWRITE_TABLES.trees, data, userId);
+        const treeRow = await createRow(APPWRITE_TABLES.trees, data, userId);
+        createdRows.push({ tableId: APPWRITE_TABLES.trees, rowId: treeRow.$id });
       }
 
-      await createRow(APPWRITE_TABLES.consents, {
+      const consentRow = await createRow(APPWRITE_TABLES.consents, {
         ownerUserId: userId,
         consentVersion: "2026-12-29",
         dataCollection: true,
@@ -182,12 +194,29 @@ if (form) {
         buyerAggregation: Boolean(checkboxes[2]?.checked),
         acceptedAt: now
       }, userId);
+      createdRows.push({ tableId: APPWRITE_TABLES.consents, rowId: consentRow.$id });
 
       form.reset();
       showStatus("Registration saved successfully. Your profile is pending review. You can now use the same email and password to sign in again. This registration does not guarantee project selection or carbon credits.");
     } catch (error) {
       console.error("Vanamora registration error:", error);
+      // Roll back rows created during this attempt so a temporary failure
+      // does not leave a half-finished registration that blocks retry.
+      const rollbackFailures = [];
+      for (const row of createdRows.reverse()) {
+        try {
+          await deleteCreatedRow(row.tableId, row.rowId);
+        } catch (rollbackError) {
+          rollbackFailures.push(rollbackError.message || "cleanup failed");
+        }
+      }
       let message = error.message || "Please try again.";
+      if (error.status === 409) {
+        message = "This email already has a VANAMORA farmer registration. Please contact VANAMORA support instead of submitting a second registration.";
+      }
+      if (rollbackFailures.length) {
+        message += " Some temporary records could not be rolled back; please contact VANAMORA support before trying again.";
+      }
       if (error.status === 401) message = "Login could not be completed. Check your email and password.";
       if (error.status === 403) message = "Appwrite rejected access. Please check the project's web platform and table permissions.";
       if (error.status === 409) message = "An account or registration with this email already exists. If this is your account, check your password and contact the Vanamora team for registration support.";
