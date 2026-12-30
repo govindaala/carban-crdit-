@@ -54,22 +54,9 @@ $("loginForm").addEventListener("submit",async e=>{
   try {
     if(!email) throw new Error("Please enter the administrator email address.");
     if(!password) throw new Error("Password box is empty. Type the new Appwrite user password here, then tap Secure sign in.");
-    status($("loginStatus"),"Password field received. Sending sign-in request to Appwrite…");
-    const response = await fetch(`${APPWRITE_ENDPOINT}/account/sessions/email`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Appwrite-Project": APPWRITE_PROJECT_ID
-      },
-      body: JSON.stringify({ email, password })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const detail = result.message || `Appwrite sign-in failed (HTTP ${response.status}).`;
-      throw new Error(detail);
-    }
     await setup();
+    status($("loginStatus"),"Signing in to Appwrite…");
+    await account.createEmailPasswordSession(email,password);
     const user=await account.get();
     if(user.email.toLowerCase()!=="gvndaala@gmail.com"){await account.deleteSession("current");throw new Error("This account is not approved for VANAMORA administration.");}
     $("loginPanel").classList.add("admin-hide");$("dashboard").classList.remove("admin-hide");$("logoutBtn").classList.remove("admin-hide");await loadDashboard();
