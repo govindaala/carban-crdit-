@@ -22,15 +22,14 @@ module.exports = async ({ req, res, log, error }) => {
   if(action==="match-company-request"){
    const request=await tables.getRow({databaseId,tableId:"company_requests",rowId:requestId});
    const parcelById=new Map(parcels.map(p=>[p.$id,p])),treeByOwner={};
-   for(const t of trees){const p=parcelById.get(t.parcelId);if(!p)continue;(treeByOwner[t.ownerUserId]||=[]).push({species:t.species,count:Number(t.treeCount||0)});}
-   let candidates=farmers.map(f=>{const groups=treeByOwner[f.userId]||[];return {...f,groups,treeCount:groups.reduce((s,g)=>s+g.count,0)};}).filter(f=>f.treeCount>0);
+   for(const t of trees){const p=parcelById.get(t.parcelId);if(!p)continue;(treeByOwner[t.ownerUserId]||=[]).push({species:t.species,count:Number(t.treeCount||0),origin:t.treeOrigin||"not-recorded",category:t.treeCategory||"not-recorded"});}
+   const usedIds=new Set();for(const cr of companyRequests){if(cr.$id!==request.$id&&cr.status==="matched"){try{JSON.parse(cr.matchedFarmerIds||"[]").forEach(id=>usedIds.add(id));}catch{}}}let candidates=farmers.map(f=>{const groups=treeByOwner[f.userId]||[];return {...f,groups,treeCount:groups.reduce((s,g)=>s+g.count,0)};}).filter(f=>f.treeCount>0&&!usedIds.has(f.userId));
    if(request.state)candidates=candidates.filter(f=>(f.state||"").toLowerCase()===request.state.toLowerCase());
    if(request.district)candidates=candidates.filter(f=>(f.district||"").toLowerCase()===request.district.toLowerCase());
    const prefs=String(request.speciesPreference||"").split(/[,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);
    if(prefs.length)candidates=candidates.filter(f=>f.groups.some(g=>prefs.some(p=>g.species.toLowerCase().includes(p))));
-   for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
-   const chosen=candidates.slice(0,Number(request.farmerTarget));
-   const farmersOut=chosen.map(f=>({userId:f.userId,name:f.fullName,village:f.village,district:f.district,state:f.state,treeCount:f.treeCount,species:f.groups.map(g=>({name:g.species,count:g.count}))}));
+   let chosen=[],bestTreeCount=-1;const trials=Math.min(100,Math.max(20,candidates.length*2));for(let trial=0;trial<trials;trial++){const shuffled=[...candidates];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}const sample=shuffled.slice(0,Number(request.farmerTarget));const count=sample.reduce((sum,f)=>sum+f.treeCount,0);if(count>bestTreeCount){chosen=sample;bestTreeCount=count;}if(count>=Number(request.treeTarget)){chosen=sample;bestTreeCount=count;break;}}
+   const farmersOut=chosen.map(f=>({userId:f.userId,name:f.fullName,village:f.village,district:f.district,state:f.state,reviewStatus:f.reviewStatus||"pending",treeCount:f.treeCount,species:f.groups.map(g=>({name:g.species,count:g.count,origin:g.origin,category:g.category}))}));
    const treeCount=farmersOut.reduce((s,f)=>s+f.treeCount,0);
    await tables.updateRow({databaseId,tableId:"company_requests",rowId:request.$id,data:{status:"matched",matchedFarmerCount:farmersOut.length,matchedTreeCount:treeCount,matchedFarmerIds:JSON.stringify(farmersOut.map(f=>f.userId)),matchSummary:JSON.stringify(farmersOut)}});
    return res.json({ok:true,data:{farmerCount:farmersOut.length,treeCount,farmerTarget:Number(request.farmerTarget),treeTarget:Number(request.treeTarget),farmers:farmersOut}});
