@@ -181,6 +181,8 @@ if (form) {
         };
         if (age !== undefined) data.averageAgeYears = age;
         if (height !== undefined) data.averageHeightMetres = height;
+        const treeArea = Number(fields[7]?.value || 0);
+        if (treeArea > 0) data.treeAreaHectares = treeArea;
         const treeRow = await createRow(APPWRITE_TABLES.trees, data, userId);
         createdRows.push({ tableId: APPWRITE_TABLES.trees, rowId: treeRow.$id });
       }
