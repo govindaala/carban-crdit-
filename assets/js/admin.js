@@ -1,4 +1,4 @@
-const APPWRITE_ENDPOINT = "https://cloud.appwrite.io/v1";
+const APPWRITE_ENDPOINT = "https://sgp.cloud.appwrite.io/v1";
 const APPWRITE_PROJECT_ID = "6b2fe26f003dbdd35e3a";
 
 const FUNCTION_ID = "vanamora-admin-api";
