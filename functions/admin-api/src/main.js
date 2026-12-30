@@ -1,7 +1,7 @@
 const { Client, Account, TablesDB, Query } = require("node-appwrite");
 module.exports = async ({ req, res, log, error }) => {
  try {
-  const body=(()=>{try{return JSON.parse(req.body||"{}")}catch{return {}}})();const action=body.action||req.query?.action;const requestId=body.requestId||req.query?.requestId;
+  const action=req.query?.action;const requestId=req.query?.requestId;
   const serverClient=new Client().setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT).setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID).setKey(process.env.APPWRITE_FUNCTION_API_KEY);
   const tables=new TablesDB(serverClient),databaseId="vanamora";
   const read=async tableId=>{const result=await tables.listRows({databaseId,tableId,queries:[Query.limit(500),Query.orderDesc("$createdAt")]});return result.rows||[];};
