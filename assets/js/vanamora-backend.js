@@ -83,7 +83,15 @@ if (form) {
           name: fullName
         });
       } catch (error) {
-        if (error.code !== 409) throw error;
+        // Do not silently try to sign in when the email already exists.
+        // This previously hid duplicate-email cases behind a generic login error.
+        if (error.code === 409) {
+          const duplicate = new Error("This email is already registered. Use a different email for a new farmer account, or sign in through the existing account.");
+          duplicate.code = 409;
+          duplicate.type = error.type;
+          throw duplicate;
+        }
+        throw error;
       }
 
       authStage = "email-session";
