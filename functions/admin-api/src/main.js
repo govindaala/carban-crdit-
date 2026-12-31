@@ -128,8 +128,8 @@ module.exports = async ({ req, res, log, error }) => {
       return rows;
     };
 
-    const [farmers, parcels, trees, companyRequests, enquiries, companies, projects, projectFarmers, payments, monitoring, agreements, documents, emailLogs, auditLogs, carbonProjects, carbonMeasurements] = await Promise.all([
-      read("farmer_profiles"), read("land_parcels"), read("tree_groups"), read("company_requests"),
+    const [farmers, parcels, trees, consents, companyRequests, enquiries, companies, projects, projectFarmers, payments, monitoring, agreements, documents, emailLogs, auditLogs, carbonProjects, carbonMeasurements] = await Promise.all([
+      read("farmer_profiles"), read("land_parcels"), read("tree_groups"), read("consent_records"), read("company_requests"),
       read("enquiries"), read("companies"), read("projects"), read("project_farmers"), read("payments"),
       read("tree_monitoring"), read("agreements"), read("documents"), read("email_logs"), read("audit_logs"),
       read("carbon_projects"), read("carbon_measurements")
@@ -198,9 +198,17 @@ module.exports = async ({ req, res, log, error }) => {
         }
       }
 
-      // Only approved farmers may be included in a company match.
+      // Only approved farmers with active, explicit buyer-aggregation consent may be matched.
+      // The newest consent record wins; withdrawn or absent consent excludes the farmer.
+      const latestConsentByUser = new Map();
+      for (const consent of consents) {
+        if (!latestConsentByUser.has(consent.ownerUserId)) latestConsentByUser.set(consent.ownerUserId, consent);
+      }
       let candidates = farmers
-        .filter((farmer) => farmer.reviewStatus === "approved")
+        .filter((farmer) => {
+          const consent = latestConsentByUser.get(farmer.userId);
+          return farmer.reviewStatus === "approved" && consent?.buyerAggregation === true && !consent.withdrawnAt;
+        })
         .map((farmer) => {
           const groups = treeByOwner[farmer.userId] || [];
           return { ...farmer, groups, treeCount: groups.reduce((sum, group) => sum + group.count, 0) };
@@ -267,6 +275,7 @@ module.exports = async ({ req, res, log, error }) => {
         trees: trees.map(({ $id, ...record }) => ({ ...record, id: $id })),
         companyRequests: companyRequests.map(({ $id, ...record }) => ({ ...record, id: $id })),
         enquiries: enquiries.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        consents: consents.map(({ $id, ...record }) => ({ ...record, id: $id })),
         companies: companies.map(({ $id, ...record }) => ({ ...record, id: $id })),
         projects: projects.map(({ $id, ...record }) => ({ ...record, id: $id })),
         projectFarmers: projectFarmers.map(({ $id, ...record }) => ({ ...record, id: $id })),
