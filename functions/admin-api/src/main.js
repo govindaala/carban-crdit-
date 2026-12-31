@@ -3,7 +3,6 @@ module.exports = async ({ req, res, log, error }) => {
  try {
   const action=req.query?.action,requestId=req.query?.requestId;
   const jwt=req.headers["x-appwrite-user-jwt"]||req.headers["X-Appwrite-User-JWT"];
-  if(!jwt)return res.json({ok:false,message:"Sign in required."},401);
   const endpoint=process.env.APPWRITE_FUNCTION_API_ENDPOINT,projectId=process.env.APPWRITE_FUNCTION_PROJECT_ID,apiKey=process.env.APPWRITE_FUNCTION_API_KEY;
   if(!endpoint||!projectId||!apiKey)throw new Error("Appwrite Function runtime credentials are unavailable. Check function scopes and runtime environment.");
   const serviceClient=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
