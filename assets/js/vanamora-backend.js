@@ -200,7 +200,6 @@ if (form) {
       form.reset();
       showStatus("Registration saved successfully. Your profile is pending review. You can now use the same email and password to sign in again. This registration does not guarantee project selection or carbon credits.");
     } catch (error) {
-      console.error("Vanamora registration error:", error);
       const rollbackFailures = [];
       for (const row of createdRows.reverse()) {
         try {
@@ -210,22 +209,16 @@ if (form) {
         }
       }
 
-      let message = error.message || "Please try again.";
+      let message = "रजिस्ट्रेशन पूरा नहीं हो पाया। कृपया कुछ समय बाद दोबारा प्रयास करें।";
       if (error.code === 409) {
         message = "An account or registration with this email already exists. If this is your account, check your password and contact VANAMORA support for registration assistance.";
       }
-      if (error.code === 401) {
-        if (authStage === "account-create") message = "Appwrite rejected account creation. Check the project's sign-up settings.";
-        else if (authStage === "email-session") message = "Email/password sign-in was rejected. Verify the email and password, or use a different password if Appwrite reports a password security restriction.";
-        else if (authStage === "session-check") message = "The sign-in completed but the session could not be confirmed.";
-        else message = "The account session expired while saving the farmer profile.";
-      }
-      if (error.code === 403) message = "Appwrite denied access while saving the registration. The database/table permissions need checking.";
+      if (error.code === 401) message = "लॉगिन की पुष्टि नहीं हो सकी। कृपया ईमेल और पासवर्ड जाँचें।";
+      if (error.code === 403) message = "रजिस्ट्रेशन अभी पूरा नहीं हो पाया। कृपया VANAMORA सहायता से संपर्क करें।";
       if (rollbackFailures.length) {
         message += " Some temporary records could not be cleaned up; please contact VANAMORA support before retrying.";
       }
-      const diagnostic = error.code ? ` [${authStage}; HTTP ${error.code}${error.type ? `; ${error.type}` : ""}]` : ` [${authStage}]`;
-      showStatus(`Registration was not completed: ${message}${diagnostic}`, true);
+      showStatus(message, true);
     } finally {
       submit.disabled = false;
       submit.textContent = originalText;
