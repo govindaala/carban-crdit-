@@ -1,4 +1,4 @@
-const { Client, Account, TablesDB, Query, Permission, Role } = require("node-appwrite");
+const { Client, Account, TablesDB, Query, Permission, Role, ID } = require("node-appwrite");
 
 const DATABASE_ID = "vanamora";
 const ADMIN_EMAIL = (process.env.VANAMORA_ADMIN_EMAIL || "").trim().toLowerCase();
@@ -23,6 +23,43 @@ module.exports = async ({ req, res, log, error }) => {
     if (action === "public-summary") {
       const result = await tables.listRows({ databaseId: DATABASE_ID, tableId: "public_impact", queries: [Query.limit(1)] });
       return res.json({ ok: true, data: result.rows?.[0] || null });
+    }
+
+    // Public company enquiry intake is validated here; the browser never writes directly to the private table.
+    if (action === "submit-company-request") {
+      if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);
+      const body = req.bodyJson || {};
+      const clean = (value, max) => String(value ?? "").trim().slice(0, max);
+      const companyName = clean(body.companyName, 160);
+      const contactName = clean(body.contactName, 120);
+      const email = clean(body.email, 180).toLowerCase();
+      const phone = clean(body.phone, 24);
+      const state = clean(body.state, 100);
+      const district = clean(body.district, 100);
+      const farmerTarget = Number(body.farmerTarget);
+      const treeTarget = Number(body.treeTarget);
+      const speciesPreference = clean(body.speciesPreference, 500);
+      const programmeNotes = clean(body.programmeNotes, 3000);
+      if (!companyName || !contactName || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        return res.json({ ok: false, message: "Enter a company name, contact person and valid email address." }, 400);
+      }
+      if (!Number.isSafeInteger(farmerTarget) || farmerTarget < 1 || farmerTarget > 100000 ||
+          !Number.isSafeInteger(treeTarget) || treeTarget < 1 || treeTarget > 10000000) {
+        return res.json({ ok: false, message: "Enter valid farmer and tree targets." }, 400);
+      }
+      const created = await tables.createRow({
+        databaseId: DATABASE_ID,
+        tableId: "company_requests",
+        rowId: ID.unique(),
+        data: {
+          companyName, contactName, email, phone, state, district,
+          farmerTarget, treeTarget, speciesPreference, programmeNotes,
+          status: "new", matchedFarmerCount: 0, matchedTreeCount: 0,
+          matchedFarmerIds: "[]", matchSummary: "[]", createdAt: new Date().toISOString()
+        }
+      });
+      log("A company partnership requirement was received.");
+      return res.json({ ok: true, data: { requestId: created.$id } }, 201);
     }
 
     if (!jwt) return res.json({ ok: false, message: "Sign in required." }, 401);
