@@ -1,4 +1,4 @@
-const { Client, Account, TablesDB, Query, Permission, Role, ID } = require("node-appwrite");
+const { Client, Account, TablesDB, Storage, Query, Permission, Role, ID } = require("node-appwrite");
 
 const DATABASE_ID = "vanamora";
 const ADMIN_EMAIL = (process.env.VANAMORA_ADMIN_EMAIL || "").trim().toLowerCase();
@@ -20,7 +20,7 @@ module.exports = async ({ req, res, log, error }) => {
     }
 
     const serviceClient = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
-    const tables = new TablesDB(serviceClient);
+    const tables = new TablesDB(serviceClient);\n    const storage = new Storage(serviceClient);
 
     if (action === "public-summary") {
       const result = await tables.listRows({ databaseId: DATABASE_ID, tableId: "public_impact", queries: [Query.limit(1)] });
@@ -94,7 +94,7 @@ module.exports = async ({ req, res, log, error }) => {
       return res.json({ ok: false, message: "Administrator access denied." }, 403);
     }
 
-    if (action === "review-farmer") {
+    if (action === "evidence-token") {\n      if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);\n      const fileId = String(body.fileId || "");\n      if (!fileId) return res.json({ ok: false, message: "File reference is required." }, 400);\n      const file = await storage.getFile({ bucketId: "vanamora_private", fileId });\n      if (!/^farmer-[a-zA-Z0-9_-]+-(land|bank)-/.test(file.name || "")) return res.json({ ok: false, message: "Invalid evidence file." }, 404);\n      const token = await storage.createFileToken({ bucketId: "vanamora_private", fileId, expire: "5 minutes" });\n      return res.json({ ok: true, data: { token: token.token } });\n    }\n\n    if (action === "review-farmer") {
       if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);
       if (!farmerId) return res.json({ ok: false, message: "Farmer record ID is required." }, 400);
       const nextStatus = String(body.status || "").toLowerCase();
@@ -128,7 +128,7 @@ module.exports = async ({ req, res, log, error }) => {
       return rows;
     };
 
-    const [farmers, parcels, trees, consents, companyRequests, enquiries, companies, projects, projectFarmers, payments, monitoring, agreements, documents, emailLogs, auditLogs, carbonProjects, carbonMeasurements] = await Promise.all([
+    const [farmers, parcels, trees, consents, companyRequests, enquiries, companies, projects, projectFarmers, payments, monitoring, agreements, documents, emailLogs, auditLogs, carbonProjects, carbonMeasurements, evidenceFiles] = await Promise.all([
       read("farmer_profiles"), read("land_parcels"), read("tree_groups"), read("consent_records"), read("company_requests"),
       read("enquiries"), read("companies"), read("projects"), read("project_farmers"), read("payments"),
       read("tree_monitoring"), read("agreements"), read("documents"), read("email_logs"), read("audit_logs"),
@@ -286,7 +286,7 @@ module.exports = async ({ req, res, log, error }) => {
         emailLogs: emailLogs.map(({ $id, ...record }) => ({ ...record, id: $id })),
         auditLogs: auditLogs.map(({ $id, ...record }) => ({ ...record, id: $id })),
         carbonProjects: carbonProjects.map(({ $id, ...record }) => ({ ...record, id: $id })),
-        carbonMeasurements: carbonMeasurements.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        carbonMeasurements: carbonMeasurements.map(({ $id, ...record }) => ({ ...record, id: $id })),\n        evidenceFiles,
         publicSummary: summary
       }
     });
