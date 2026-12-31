@@ -26,7 +26,7 @@ function showStatus(message, isError = false) {
 
 function rowPermissions(userId) {
   const role = `user:${userId}`;
-  return [`read("${role}")`, `update("${role}")`, `delete("${role}")`];
+  return [`read("${role}")`];
 }
 
 async function createRow(tableId, data, userId) {
