@@ -110,13 +110,21 @@ module.exports = async ({ req, res, log, error }) => {
       return res.json({ ok: true, data: { id: updated.$id, reviewStatus: updated.reviewStatus } });
     }
 
+    // Read every page instead of silently truncating admin data at 500 rows.
+    // A hard ceiling prevents an unexpectedly large table from exhausting function time.
     const read = async (tableId) => {
-      const result = await tables.listRows({
-        databaseId: DATABASE_ID,
-        tableId,
-        queries: [Query.limit(500), Query.orderDesc("$createdAt")]
-      });
-      return result.rows || [];
+      const rows = [];
+      let cursor = null;
+      for (let page = 0; page < 20; page++) {
+        const queries = [Query.limit(500), Query.orderDesc("$createdAt")];
+        if (cursor) queries.push(Query.cursorAfter(cursor));
+        const result = await tables.listRows({ databaseId: DATABASE_ID, tableId, queries });
+        const batch = result.rows || [];
+        rows.push(...batch);
+        if (batch.length < 500) break;
+        cursor = batch[batch.length - 1].$id;
+      }
+      return rows;
     };
 
     const [farmers, parcels, trees, companyRequests, enquiries, companies, projects, projectFarmers, payments, monitoring, agreements, documents, emailLogs, auditLogs, carbonProjects, carbonMeasurements] = await Promise.all([
