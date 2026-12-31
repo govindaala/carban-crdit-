@@ -231,7 +231,7 @@ module.exports = async ({ req, res, log, error }) => {
         species: farmer.groups.map((group) => ({ name: group.species, count: group.count, origin: group.origin, category: group.category }))
       }));
       const treeCount = matchedFarmers.reduce((sum, farmer) => sum + farmer.treeCount, 0);
-      const matchStatus = matchedFarmers.length ? "matched" : "no-eligible-farmers";
+      const matchStatus = matchedFarmers.length === farmerTarget && treeCount >= treeTarget ? "matched" : matchedFarmers.length ? "shortfall" : "no-eligible-farmers";
       await tables.updateRow({
         databaseId: DATABASE_ID,
         tableId: "company_requests",
