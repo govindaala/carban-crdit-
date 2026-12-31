@@ -24,6 +24,7 @@ if (form) {
 
     try {
       const body = {
+        website: value("website"),
         companyName: value("companyName"),
         contactName: value("contactName"),
         email: value("email"),
