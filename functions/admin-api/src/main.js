@@ -4,10 +4,18 @@ module.exports = async ({ req, res, log, error }) => {
   const action=req.query?.action,requestId=req.query?.requestId;
   const jwt=req.headers["x-appwrite-user-jwt"]||req.headers["X-Appwrite-User-JWT"];
   if(!jwt)return res.json({ok:false,message:"Sign in required."},401);
-  const userClient=new Client().setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT).setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID).setJWT(jwt);
+  const endpoint=process.env.APPWRITE_FUNCTION_API_ENDPOINT,projectId=process.env.APPWRITE_FUNCTION_PROJECT_ID,apiKey=process.env.APPWRITE_FUNCTION_API_KEY;
+  if(!endpoint||!projectId||!apiKey)throw new Error("Appwrite Function runtime credentials are unavailable. Check function scopes and runtime environment.");
+  const serviceClient=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
+  const tables=new TablesDB(serviceClient),databaseId="vanamora";
+  if(action==="public-summary"){
+   const result=await tables.listRows({databaseId,tableId:"public_impact",queries:[Query.limit(1)]});
+   return res.json({ok:true,data:result.rows?.[0]||null});
+  }
+  if(!jwt)return res.json({ok:false,message:"Sign in required."},401);
+  const userClient=new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt);
   const account=new Account(userClient),user=await account.get();
   if((user.email||"").toLowerCase()!==(process.env.VANAMORA_ADMIN_EMAIL||"").toLowerCase())return res.json({ok:false,message:"Administrator access denied."},403);
-  const tables=new TablesDB(userClient),databaseId="vanamora";
   const read=async tableId=>{const result=await tables.listRows({databaseId,tableId,queries:[Query.limit(500),Query.orderDesc("$createdAt")]});return result.rows||[];};
   const [farmers,parcels,trees,companyRequests]=await Promise.all([read("farmer_profiles"),read("land_parcels"),read("tree_groups"),read("company_requests")]);
   const makeSummary=()=>{
