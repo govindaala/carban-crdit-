@@ -1,4 +1,4 @@
-import { Client, Account, TablesDB, ID } from "https://sdk.appwrite.io/web/30.1.0/index.js";
+import { Client, Account, TablesDB, Storage, ID, Permission, Role } from "https://sdk.appwrite.io/web/30.1.0/index.js";
 import {
   APPWRITE_ENDPOINT,
   APPWRITE_PROJECT_ID,
@@ -14,7 +14,7 @@ const client = new Client()
   .setProject(APPWRITE_PROJECT_ID);
 
 const account = new Account(client);
-const tablesDB = new TablesDB(client);
+const tablesDB = new TablesDB(client);\nconst storage = new Storage(client);\nconst EVIDENCE_BUCKET = "vanamora_private";\n\nasync function uploadEvidence(file, userId, kind) {\n  if (!file) throw new Error("Both verification documents are required.");\n  if (file.size > 5 * 1024 * 1024) throw new Error("Each verification document must be 5 MB or smaller.");\n  const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"];\n  if (!allowed.includes(file.type)) throw new Error("Upload a JPG, PNG, WEBP or PDF file.");\n  const extension = (file.name.split(".").pop() || "file").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);\n  return storage.createFile({\n    bucketId: EVIDENCE_BUCKET, fileId: ID.unique(), file,\n    permissions: [Permission.read(Role.user(userId))]\n  });\n}
 
 function showStatus(message, isError = false) {
   if (!statusBox) return;
@@ -69,7 +69,7 @@ if (form) {
       const email = get("email").toLowerCase();
       const password = String(form.elements.namedItem("password")?.value ?? "");
       const fullName = get("fullName");
-      const phone = get("phone");
+      const phone = get("phone");\n      if (!form.elements.namedItem("documentConsent")?.checked) throw new Error("Document-processing consent is required.");\n      const landProof = form.elements.namedItem("landProof")?.files?.[0];\n      const bankProof = form.elements.namedItem("bankProof")?.files?.[0];\n      for (const file of [landProof, bankProof]) {\n        if (!file || file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)) throw new Error("Upload both documents as JPG, PNG, WEBP or PDF files of 5 MB or less.");\n      }
       const district = get("district");
       const village = get("village");
       const state = get("state");
@@ -195,7 +195,7 @@ if (form) {
         buyerAggregation: Boolean(checkboxes[2]?.checked),
         acceptedAt: now
       }, userId);
-      createdRows.push({ tableId: APPWRITE_TABLES.consents, rowId: consentRow.$id });
+      createdRows.push({ tableId: APPWRITE_TABLES.consents, rowId: consentRow.$id });\n\n      authStage = "private-document-upload";\n      await uploadEvidence(landProof, userId, "land");\n      await uploadEvidence(bankProof, userId, "bank");
 
       form.reset();
       showStatus("Registration saved successfully. Your profile is pending review. You can now use the same email and password to sign in again. This registration does not guarantee project selection or carbon credits.");
@@ -209,7 +209,7 @@ if (form) {
         }
       }
 
-      let message = "रजिस्ट्रेशन पूरा नहीं हो पाया। कृपया कुछ समय बाद दोबारा प्रयास करें।";
+      let message = error.message && /document|upload|5 MB|JPG|PNG|WEBP|PDF/i.test(error.message) ? error.message : "रजिस्ट्रेशन पूरा नहीं हो पाया। कृपया कुछ समय बाद दोबारा प्रयास करें।";
       if (error.code === 409) {
         message = "An account or registration with this email already exists. If this is your account, check your password and contact VANAMORA support for registration assistance.";
       }
