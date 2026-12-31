@@ -62,7 +62,47 @@ async function runCompanyMatch(id, button) {
     status(out, "मैच तैयार नहीं हो पाया। कृपया कुछ समय बाद दोबारा प्रयास करें।", true);
   } finally { button.disabled = false; }
 }
-function renderCompanyRequests() {
+async function evidenceAction(fileId, action, button) {
+  button.disabled = true;
+  try {
+    const jwt = await account.createJWT();
+    const execution = await functions.createExecution({
+      functionId: FUNCTION_ID,
+      path: "/?action=" + action,
+      method: "POST",
+      body: JSON.stringify({ fileId }),
+      async: false,
+      headers: { "x-appwrite-user-jwt": jwt.jwt }
+    });
+    const payload = JSON.parse(execution.responseBody || "{}");
+    if (execution.status !== "completed" || !payload.ok) throw new Error("Evidence action failed.");
+    if (action === "evidence-token") {
+      const url = APPWRITE_ENDPOINT + "/storage/buckets/vanamora_private/files/" + encodeURIComponent(fileId) + "/view?project=" + encodeURIComponent(APPWRITE_PROJECT_ID) + "&token=" + encodeURIComponent(payload.data.token);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } else {
+      await loadDashboard();
+      status($("dashboardStatus"), "Verification file deleted from private storage.");
+    }
+  } catch {
+    status($("dashboardStatus"), "दस्तावेज़ पर कार्रवाई पूरी नहीं हो सकी। कृपया दोबारा प्रयास करें।", true);
+  } finally { button.disabled = false; }
+}
+function renderEvidence() {
+  const body = $("evidenceRows");
+  if (!body) return;
+  body.replaceChildren();
+  const files = currentData?.evidenceFiles || [];
+  if (!files.length) { const tr = document.createElement("tr"), td = cell("No verification files uploaded yet."); td.colSpan = 5; tr.append(td); body.append(tr); return; }
+  for (const file of files) {
+    const tr = document.createElement("tr");
+    tr.append(cell(file.name), cell(file.name.includes("-bank-") ? "Bank passbook" : "Land record"), cell(Math.round(Number(file.sizeOriginal || 0) / 1024) + " KB"), cell(file.createdAt ? new Date(file.createdAt).toLocaleString("en-IN") : "—"));
+    const actions = document.createElement("td");
+    const view = document.createElement("button"); view.type = "button"; view.className = "btn btn-outline btn-small"; view.textContent = "View securely"; view.addEventListener("click", () => evidenceAction(file.id, "evidence-token", view));
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-primary btn-small"; del.style.marginLeft = "6px"; del.textContent = "Delete after verification"; del.addEventListener("click", () => { if (window.confirm("Confirm that you have verified and recorded the required details. Permanently delete this original file?")) evidenceAction(file.id, "evidence-delete", del); });
+    actions.append(view, del); tr.append(actions); body.append(tr);
+  }
+}
+\nfunction renderCompanyRequests() {
   const rows = currentData?.companyRequests || [];
   const body = $("companyRequestRows");
   if (!body) return;
@@ -211,7 +251,7 @@ async function loadDashboard() {
     renderRows("emailLogRows", (payload.data.emailLogs || []).map(x => ({recipientEmail:x.recipientEmail,templateKey:x.templateKey,subject:x.subject,deliveryStatus:x.deliveryStatus,sentAt:x.sentAt})), ["recipientEmail","templateKey","subject","deliveryStatus","sentAt"], "No email logs yet.");
     renderRows("auditLogRows", (payload.data.auditLogs || []).map(x => ({actor:x.actorEmail || x.actorUserId,action:x.action,resourceType:x.resourceType,resourceId:x.resourceId,createdAt:x.createdAt})), ["actor","action","resourceType","resourceId","createdAt"], "No audit events yet.");
     renderRows("carbonProjectRows", (payload.data.carbonProjects || []).map(x => ({projectName:x.projectName,registry:x.registry,methodology:x.methodology,projectStatus:x.projectStatus,issuedCredits:x.issuedCredits})), ["projectName","registry","methodology","projectStatus","issuedCredits"], "No carbon projects yet.");
-    renderRows("carbonMeasurementRows", (payload.data.carbonMeasurements || []).map(x => ({carbonProjectId:x.carbonProjectId,measurementDate:x.measurementDate,treeCount:x.treeCount,co2eEstimateKg:x.co2eEstimateKg,verificationStatus:x.verificationStatus})), ["carbonProjectId","measurementDate","treeCount","co2eEstimateKg","verificationStatus"], "No carbon measurements yet.");
+    renderEvidence();\n    renderRows("carbonMeasurementRows", (payload.data.carbonMeasurements || []).map(x => ({carbonProjectId:x.carbonProjectId,measurementDate:x.measurementDate,treeCount:x.treeCount,co2eEstimateKg:x.co2eEstimateKg,verificationStatus:x.verificationStatus})), ["carbonProjectId","measurementDate","treeCount","co2eEstimateKg","verificationStatus"], "No carbon measurements yet.");
 
     status($("dashboardStatus"), "Data refreshed successfully.");
   } catch (exception) {
