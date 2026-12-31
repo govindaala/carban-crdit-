@@ -77,16 +77,14 @@ if (loginForm) {
       await account.createEmailPasswordSession({ email, password });
       location.href = "farmer-dashboard.html";
     } catch (error) {
-      console.error("Farmer login failed:", error);
-      status(error.message || "लॉगिन नहीं हो पाया। ईमेल और पासवर्ड जांचें।", true);
+      status("लॉगिन नहीं हो पाया। ईमेल और पासवर्ड जाँचें या कुछ समय बाद दोबारा प्रयास करें।", true);
     } finally {
       button.disabled = false;
     }
   });
 } else if ($("dashboardContent")) {
-  loadDashboard().catch(error => {
-    console.error("Farmer dashboard failed:", error);
-    status(error.message || "Dashboard लोड नहीं हो पाया। कृपया दोबारा लॉगिन करें।", true);
+  loadDashboard().catch(() => {
+    status("आपका डैशबोर्ड अभी लोड नहीं हो पा रहा है। हमारी तकनीकी टीम समस्या ठीक कर रही है। कृपया कुछ समय बाद दोबारा प्रयास करें।", true);
   });
 }
 $("logoutBtn")?.addEventListener("click", async () => {
