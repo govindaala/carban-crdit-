@@ -18,7 +18,7 @@ if (form) {
       if(execution.status!=="completed"||!result.ok) throw new Error(result.message||"Enquiry could not be sent.");
       output.textContent=result.message; output.style.display="block"; output.scrollIntoView({behavior:"smooth",block:"center"}); form.reset();
     } catch(error) {
-      output.textContent=error.message||"Unable to send enquiry. Please try again later."; output.style.display="block"; output.style.color="#9b2c2c";
+      output.textContent="आपका संदेश अभी भेजा नहीं जा सका। हमारी तकनीकी टीम समस्या ठीक कर रही है। कृपया कुछ समय बाद दोबारा प्रयास करें।"; output.style.display="block"; output.style.color="#9b2c2c";
     } finally { button.disabled=false; button.textContent="Send enquiry →"; }
   });
 }
