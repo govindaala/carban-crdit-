@@ -63,6 +63,27 @@ module.exports = async ({ req, res, log, error }) => {
       return res.json({ ok: true, data: { requestId: created.$id } }, 201);
     }
 
+    // Public contact enquiry intake. The browser never writes directly to the private table.
+    if (action === "submit-enquiry") {
+      if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);
+      const clean = (value, max) => String(value ?? "").trim().slice(0, max);
+      if (clean(body.website, 300)) return res.json({ ok: true, message: "Thank you. Your enquiry has been received." }, 200);
+      const name = clean(body.name, 120);
+      const email = clean(body.email, 254).toLowerCase();
+      const category = clean(body.category, 64) || "Other";
+      const subject = clean(body.subject, 180);
+      const message = clean(body.message, 3000);
+      if (!name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || message.length < 8) {
+        return res.json({ ok: false, message: "Enter your name, a valid email and a message of at least 8 characters." }, 400);
+      }
+      const created = await tables.createRow({
+        databaseId: DATABASE_ID, tableId: "enquiries", rowId: ID.unique(),
+        data: { name, email, category, subject, message, status: "new", createdAt: new Date().toISOString() }
+      });
+      log("A public contact enquiry was received.");
+      return res.json({ ok: true, message: "Thank you. Your enquiry has been received.", data: { enquiryId: created.$id } }, 201);
+    }
+
     if (!jwt) return res.json({ ok: false, message: "Sign in required." }, 401);
 
     const userClient = new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt);
@@ -98,11 +119,11 @@ module.exports = async ({ req, res, log, error }) => {
       return result.rows || [];
     };
 
-    const [farmers, parcels, trees, companyRequests] = await Promise.all([
-      read("farmer_profiles"),
-      read("land_parcels"),
-      read("tree_groups"),
-      read("company_requests")
+    const [farmers, parcels, trees, companyRequests, enquiries, companies, projects, projectFarmers, payments, monitoring, agreements, documents, emailLogs, auditLogs, carbonProjects, carbonMeasurements] = await Promise.all([
+      read("farmer_profiles"), read("land_parcels"), read("tree_groups"), read("company_requests"),
+      read("enquiries"), read("companies"), read("projects"), read("project_farmers"), read("payments"),
+      read("tree_monitoring"), read("agreements"), read("documents"), read("email_logs"), read("audit_logs"),
+      read("carbon_projects"), read("carbon_measurements")
     ]);
 
     const makeSummary = () => {
@@ -236,7 +257,18 @@ module.exports = async ({ req, res, log, error }) => {
         parcels: parcels.map(({ $id, ...record }) => ({ ...record, id: $id })),
         trees: trees.map(({ $id, ...record }) => ({ ...record, id: $id })),
         companyRequests: companyRequests.map(({ $id, ...record }) => ({ ...record, id: $id })),
-        enquiries: [],
+        enquiries: enquiries.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        companies: companies.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        projects: projects.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        projectFarmers: projectFarmers.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        payments: payments.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        monitoring: monitoring.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        agreements: agreements.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        documents: documents.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        emailLogs: emailLogs.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        auditLogs: auditLogs.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        carbonProjects: carbonProjects.map(({ $id, ...record }) => ({ ...record, id: $id })),
+        carbonMeasurements: carbonMeasurements.map(({ $id, ...record }) => ({ ...record, id: $id })),
         publicSummary: summary
       }
     });
