@@ -41,7 +41,7 @@ module.exports = async ({ req, res, log, error }) => {
       const treeTarget = Number(body.treeTarget);
       const speciesPreference = clean(body.speciesPreference, 500);
       const programmeNotes = clean(body.programmeNotes, 3000);
-      if (!companyName || !contactName || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!companyName || !contactName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return res.json({ ok: false, message: "Enter a company name, contact person and valid email address." }, 400);
       }
       if (!Number.isSafeInteger(farmerTarget) || farmerTarget < 1 || farmerTarget > 100000 ||
@@ -73,7 +73,7 @@ module.exports = async ({ req, res, log, error }) => {
       const category = clean(body.category, 64) || "Other";
       const subject = clean(body.subject, 180);
       const message = clean(body.message, 3000);
-      if (!name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || message.length < 8) {
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || message.length < 8) {
         return res.json({ ok: false, message: "Enter your name, a valid email and a message of at least 8 characters." }, 400);
       }
       const created = await tables.createRow({
