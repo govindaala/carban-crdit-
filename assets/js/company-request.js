@@ -49,9 +49,8 @@ if (form) {
       form.reset();
       output.textContent = "Your company requirement has been received. VANAMORA will review the available approved farmer records and contact you. This is not yet a confirmed farmer allocation.";
     } catch (exception) {
-      console.error("VANAMORA company request failed:", exception);
       output.className = "request-result error";
-      output.textContent = exception.message || "The request could not be saved. Please try again or contact VANAMORA.";
+      output.textContent = "आपकी रिक्वेस्ट अभी सबमिट नहीं हो सकी। हमारी तकनीकी टीम समस्या ठीक कर रही है। कृपया कुछ समय बाद दोबारा प्रयास करें।";
     } finally {
       button.disabled = false;
       button.textContent = "Send company requirement →";
