@@ -72,10 +72,22 @@ $("loginForm").addEventListener("submit",async e=>{
     if(!email) throw new Error("Please enter the administrator email address.");
     if(!password) throw new Error("Password box is empty. Type the new Appwrite user password here, then tap Secure sign in.");
     await setup();
-    status($("loginStatus"),"Signing in to Appwrite…");
-    await account.createEmailPasswordSession(email,password);
-    const user=await account.get();
-    if(user.email.toLowerCase()!=="gvndaala@gmail.com"){await account.deleteSession("current");throw new Error("This account is not approved for VANAMORA administration.");}
+    status($("loginStatus"),"Checking existing Appwrite session…");
+    let user=null;
+    try { user=await account.get(); } catch { /* No usable session in this browser; sign in below. */ }
+    if(user && user.email.toLowerCase()!==email){
+      try { await account.deleteSession("current"); } catch {}
+      user=null;
+    }
+    if(!user){
+      status($("loginStatus"),"Signing in to Appwrite…");
+      await account.createEmailPasswordSession(email,password);
+      user=await account.get();
+    }
+    if(user.email.toLowerCase()!=="gvndaala@gmail.com"){
+      try { await account.deleteSession("current"); } catch {}
+      throw new Error("This account is not approved for VANAMORA administration.");
+    }
     $("loginPanel").classList.add("admin-hide");$("dashboard").classList.remove("admin-hide");$("logoutBtn").classList.remove("admin-hide");await loadDashboard();
   }catch(error){console.error("VANAMORA admin sign-in error:",{message:error?.message,code:error?.code,type:error?.type});status($("loginStatus"),error.message||"Sign in failed.",true);}
   finally{btn.disabled=false;$("adminPassword").value="";}
