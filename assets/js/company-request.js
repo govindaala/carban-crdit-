@@ -1,1 +1,60 @@
-import {Client,TablesDB,ID} from "https://sdk.appwrite.io/web/30.1.0/index.js";import {APPWRITE_ENDPOINT,APPWRITE_PROJECT_ID,APPWRITE_DATABASE_ID} from "./appwrite-config.js";const form=document.querySelector("#companyRequest");if(form){const client=new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);const db=new TablesDB(client);form.addEventListener("submit",async e=>{e.preventDefault();if(!form.reportValidity())return;const btn=form.querySelector('button[type="submit"]'),out=document.querySelector("#requestStatus");btn.disabled=true;btn.textContent="Submitting…";out.className="request-result";out.style.display="block";out.textContent="Saving your requirement…";try{const v=n=>String(form.elements.namedItem(n)?.value||"").trim();await db.createRow({databaseId:APPWRITE_DATABASE_ID,tableId:"company_requests",rowId:ID.unique(),data:{companyName:v("companyName"),contactName:v("contactName"),email:v("email"),phone:v("phone"),state:v("state"),district:v("district"),farmerTarget:Number(v("farmerTarget")),treeTarget:Number(v("treeTarget")),speciesPreference:v("speciesPreference"),programmeNotes:v("programmeNotes"),status:"new",createdAt:new Date().toISOString()}});form.reset();out.textContent="Your company requirement has been received. VANAMORA will review the available farmer records and contact you. This is not yet a confirmed farmer allocation.";}catch(err){console.error(err);out.className="request-result error";out.textContent="The request could not be saved. Please try again or contact VANAMORA.";}finally{btn.disabled=false;btn.textContent="Send company requirement →";}});}
+import { Client, Functions } from "https://sdk.appwrite.io/web/30.1.0/index.js";
+import { APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID } from "./appwrite-config.js";
+
+const FUNCTION_ID = "vanamora-admin-api";
+const form = document.querySelector("#companyRequest");
+
+if (form) {
+  const client = new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);
+  const functions = new Functions(client);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    const button = form.querySelector('button[type="submit"]');
+    const output = document.querySelector("#requestStatus");
+    const value = (name) => String(form.elements.namedItem(name)?.value || "").trim();
+
+    button.disabled = true;
+    button.textContent = "Submitting…";
+    output.className = "request-result";
+    output.style.display = "block";
+    output.textContent = "Sending your requirement securely…";
+
+    try {
+      const body = {
+        companyName: value("companyName"),
+        contactName: value("contactName"),
+        email: value("email"),
+        phone: value("phone"),
+        state: value("state"),
+        district: value("district"),
+        farmerTarget: Number(value("farmerTarget")),
+        treeTarget: Number(value("treeTarget")),
+        speciesPreference: value("speciesPreference"),
+        programmeNotes: value("programmeNotes")
+      };
+      const execution = await functions.createExecution({
+        functionId: FUNCTION_ID,
+        path: "/?action=submit-company-request",
+        method: "POST",
+        body: JSON.stringify(body),
+        async: false
+      });
+      const payload = JSON.parse(execution.responseBody || "{}");
+      if (execution.status !== "completed" || !payload.ok) {
+        throw new Error(payload.message || "The requirement could not be submitted.");
+      }
+      form.reset();
+      output.textContent = "Your company requirement has been received. VANAMORA will review the available approved farmer records and contact you. This is not yet a confirmed farmer allocation.";
+    } catch (exception) {
+      console.error("VANAMORA company request failed:", exception);
+      output.className = "request-result error";
+      output.textContent = exception.message || "The request could not be saved. Please try again or contact VANAMORA.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Send company requirement →";
+    }
+  });
+}
