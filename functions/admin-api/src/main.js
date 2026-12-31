@@ -31,6 +31,7 @@ module.exports = async ({ req, res, log, error }) => {
     if (action === "submit-company-request") {
       if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);
       const clean = (value, max) => String(value ?? "").trim().slice(0, max);
+      if (clean(body.website, 300)) return res.json({ ok: true, message: "Your requirement has been received." }, 200);
       const companyName = clean(body.companyName, 160);
       const contactName = clean(body.contactName, 120);
       const email = clean(body.email, 180).toLowerCase();
