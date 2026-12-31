@@ -5,9 +5,11 @@ const ADMIN_EMAIL = (process.env.VANAMORA_ADMIN_EMAIL || "").trim().toLowerCase(
 
 module.exports = async ({ req, res, log, error }) => {
   try {
-    const action = req.query?.action || req.bodyJson?.action || "";
-    const requestId = req.query?.requestId || req.bodyJson?.requestId || "";
-    const farmerId = req.query?.farmerId || req.bodyJson?.farmerId || "";
+    let body = {};
+    try { body = req.body && String(req.body).trim() ? JSON.parse(req.body) : {}; } catch { body = {}; }
+    const action = req.query?.action || body.action || "";
+    const requestId = req.query?.requestId || body.requestId || "";
+    const farmerId = req.query?.farmerId || body.farmerId || "";
     const jwt = req.headers["x-appwrite-user-jwt"] || req.headers["X-Appwrite-User-JWT"];
     const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
     const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID;
@@ -28,7 +30,6 @@ module.exports = async ({ req, res, log, error }) => {
     // Public company enquiry intake is validated here; the browser never writes directly to the private table.
     if (action === "submit-company-request") {
       if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);
-      const body = req.bodyJson || {};
       const clean = (value, max) => String(value ?? "").trim().slice(0, max);
       const companyName = clean(body.companyName, 160);
       const contactName = clean(body.contactName, 120);
@@ -74,7 +75,6 @@ module.exports = async ({ req, res, log, error }) => {
     if (action === "review-farmer") {
       if (req.method !== "POST") return res.json({ ok: false, message: "POST required." }, 405);
       if (!farmerId) return res.json({ ok: false, message: "Farmer record ID is required." }, 400);
-      const body = req.bodyJson || {};
       const nextStatus = String(body.status || "").toLowerCase();
       if (!["pending", "approved", "rejected"].includes(nextStatus)) {
         return res.json({ ok: false, message: "Status must be pending, approved or rejected." }, 400);
