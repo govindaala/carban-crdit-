@@ -274,6 +274,6 @@ module.exports = async ({ req, res, log, error }) => {
     });
   } catch (exception) {
     error(exception?.stack || exception?.message || String(exception));
-    return res.json({ ok: false, message: exception?.message || "Admin records could not be loaded." }, 500);
+    return res.json({ ok: false, message: "हमारी सेवाएँ अस्थायी रूप से उपलब्ध नहीं हैं। हमारी तकनीकी टीम समस्या ठीक कर रही है। कृपया कुछ समय बाद दोबारा प्रयास करें।" }, 500);
   }
 };
