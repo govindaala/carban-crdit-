@@ -59,7 +59,7 @@ async function runCompanyMatch(id, button) {
     status(out, `Match prepared: ${match.farmerCount} approved farmers and ${match.treeCount} trees. Target: ${match.farmerTarget} farmers / ${match.treeTarget} trees. ${match.treeCount >= match.treeTarget ? "Tree target reached or exceeded." : "Tree target shortfall: " + (match.treeTarget - match.treeCount) + ". More approved farmers may be required."} Selected farmers: ${match.farmers.map((farmer) => farmer.name + " (" + farmer.village + ", " + farmer.district + ") — " + farmer.treeCount + " trees").join("; ") || "No eligible approved farmers found."}`);
     await loadDashboard();
   } catch (exception) {
-    status(out, exception.message || "Could not create match.", true);
+    status(out, "मैच तैयार नहीं हो पाया। कृपया कुछ समय बाद दोबारा प्रयास करें।", true);
   } finally { button.disabled = false; }
 }
 function renderCompanyRequests() {
@@ -116,7 +116,7 @@ async function reviewFarmer(id, nextStatus, button) {
     await loadDashboard();
     status($("dashboardStatus"), "Farmer status updated to " + nextStatus + ".");
   } catch (exception) {
-    status($("dashboardStatus"), exception.message || "Could not update farmer status.", true);
+    status($("dashboardStatus"), "स्थिति अपडेट नहीं हो सकी। कृपया कुछ समय बाद दोबारा प्रयास करें।", true);
   } finally { button.disabled = false; }
 }
 function showFarmerDetails(id) {
@@ -215,8 +215,7 @@ async function loadDashboard() {
 
     status($("dashboardStatus"), "Data refreshed successfully.");
   } catch (exception) {
-    console.error(exception);
-    status($("dashboardStatus"), exception.message || "Dashboard could not load.", true);
+    status($("dashboardStatus"), "डैशबोर्ड अभी लोड नहीं हो पा रहा है। हमारी तकनीकी टीम समस्या ठीक कर रही है। कृपया कुछ समय बाद दोबारा प्रयास करें।", true);
   } finally { $("refreshBtn").disabled = false; }
 }
 
@@ -251,8 +250,7 @@ $("loginForm").addEventListener("submit", async (event) => {
     $("logoutBtn").classList.remove("admin-hide");
     await loadDashboard();
   } catch (exception) {
-    console.error("VANAMORA admin sign-in error:", { message: exception?.message, code: exception?.code, type: exception?.type });
-    status($("loginStatus"), exception.message || "Sign in failed.", true);
+    status($("loginStatus"), "लॉगिन नहीं हो पाया। ईमेल और पासवर्ड जाँचें या कुछ समय बाद दोबारा प्रयास करें।", true);
   } finally { button.disabled = false; $("adminPassword").value = ""; }
 });
 $("logoutBtn").addEventListener("click", async () => { try { await account.deleteSession("current"); } catch {} location.reload(); });
