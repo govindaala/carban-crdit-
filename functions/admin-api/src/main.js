@@ -3,7 +3,7 @@ module.exports = async ({ req, res, log, error }) => {
  try {
   const action=req.query?.action,requestId=req.query?.requestId;
   const jwt=req.headers["x-appwrite-user-jwt"]||req.headers["X-Appwrite-User-JWT"];
-  const endpoint=process.env.APPWRITE_FUNCTION_API_ENDPOINT,projectId=process.env.APPWRITE_FUNCTION_PROJECT_ID,apiKey=process.env.APPWRITE_FUNCTION_API_KEY;
+  const endpoint=process.env.APPWRITE_FUNCTION_API_ENDPOINT,projectId=process.env.APPWRITE_FUNCTION_PROJECT_ID,apiKey=req.headers["x-appwrite-key"];
   if(!endpoint||!projectId||!apiKey)throw new Error("Appwrite Function runtime credentials are unavailable. Check function scopes and runtime environment.");
   const serviceClient=new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
   const tables=new TablesDB(serviceClient),databaseId="vanamora";
